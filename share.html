@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Compartilhar localização</title>
+<style>body{font:17px system-ui;max-width:650px;margin:40px auto;padding:18px;color:#17202a}main{background:#f4f5f7;padding:24px;border-radius:14px}button{font:inherit;padding:12px 18px;cursor:pointer}#status{margin-top:18px}</style>
+<main><h1>Compartilhar localização</h1>
+<p id="purpose">Carregando solicitação…</p>
+<p>Se você continuar, o navegador solicitará permissão para compartilhar a localização GPS deste aparelho com quem criou este link. O link é de uso único e expira em 24 horas.</p>
+<p><strong>Nenhuma localização será enviada sem sua autorização nesta página e a permissão do navegador.</strong></p>
+<button id="share" disabled>Autorizar e compartilhar localização</button>
+<p id="status" role="status"></p>
+</main>
+<script>
+const token=new URLSearchParams(location.search).get('t');const status=document.querySelector('#status'),btn=document.querySelector('#share');
+async function init(){if(!token){status.textContent='Link inválido.';return}try{const r=await fetch('/api/requests/'+encodeURIComponent(token));const d=await r.json();if(!r.ok)throw Error(d.error);purpose.textContent='Solicitação: '+d.label;btn.disabled=false}catch(e){status.textContent=e.message}}
+btn.onclick=()=>{if(!navigator.geolocation){status.textContent='Este navegador não oferece geolocalização.';return}btn.disabled=true;status.textContent='Aguardando autorização do navegador…';navigator.geolocation.getCurrentPosition(async pos=>{try{const r=await fetch('/api/location',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token,consent:true,lat:pos.coords.latitude,lon:pos.coords.longitude,accuracy:pos.coords.accuracy})});const d=await r.json();if(!r.ok)throw Error(d.error);status.textContent='Localização compartilhada com sucesso. Você pode fechar esta página.'}catch(e){status.textContent=e.message;btn.disabled=false}},err=>{status.textContent=err.code===1?'Permissão negada. Nenhuma localização foi compartilhada.':'Não foi possível obter a localização. Tente novamente.';btn.disabled=false},{enableHighAccuracy:true,timeout:20000,maximumAge:0})};
+init();
+</script></html>

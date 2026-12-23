@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Painel de localizações autorizadas</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+body{font:16px system-ui;margin:0;background:#f4f5f7;color:#18202a}main{max-width:950px;margin:28px auto;padding:18px}
+section{background:white;padding:18px;border-radius:12px;margin:12px 0;box-shadow:0 2px 12px #0001}
+input,button{font:inherit;padding:10px;margin:5px 4px 5px 0}button{cursor:pointer}
+#map{height:380px;border-radius:10px}.muted{color:#5b6570;font-size:.92em}.item{border-top:1px solid #ddd;padding:10px 0}
+</style>
+<main>
+<h1>Painel de localizações autorizadas</h1>
+<section id="login"><h2>Entrar</h2><input id="password" type="password" placeholder="Senha de administrador"><button onclick="login()">Entrar</button><p id="loginMsg" class="muted"></p></section>
+<div id="panel" hidden>
+<section><h2>Gerar link de compartilhamento</h2>
+<p class="muted">O link expira em 24 horas e só pode ser usado uma vez. A pessoa verá a finalidade e precisará autorizar o GPS.</p>
+<input id="label" placeholder="Identificação (ex.: veículo 01)"><button onclick="createLink()">Gerar link</button>
+<p id="newLink"></p></section>
+<section><h2>Localizações recebidas</h2><button onclick="loadLocations()">Atualizar</button><div id="map"></div><div id="locations"></div></section>
+<button onclick="logout()">Sair</button>
+</div></main>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+let map, markers;
+async function api(url,opts={}){const r=await fetch(url,{headers:{'Content-Type':'application/json'},...opts});const d=await r.json();if(!r.ok)throw Error(d.error||'Erro');return d}
+async function login(){try{await api('/api/login',{method:'POST',body:JSON.stringify({password:password.value})});document.querySelector('#login').hidden=true;panel.hidden=false;loadLocations()}catch(e){loginMsg.textContent=e.message}}
+async function logout(){await api('/api/logout',{method:'POST'});location.reload()}
+async function createLink(){try{const d=await api('/api/requests',{method:'POST',body:JSON.stringify({label:label.value})});newLink.innerHTML='';const a=document.createElement('a');a.href=d.url;a.textContent=d.url;a.target='_blank';newLink.append(a);newLink.append(' — válido por 24 horas; uso único.')}catch(e){alert(e.message)}}
+async function loadLocations(){try{const rows=await api('/api/locations');if(!map){map=L.map('map').setView([-14.2,-51.9],4);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap'}).addTo(map);markers=L.featureGroup().addTo(map)}markers.clearLayers();locations.innerHTML='';rows.forEach(x=>{L.marker([x.lat,x.lon]).addTo(markers).bindPopup(x.label);const div=document.createElement('div');div.className='item';const date=new Date(x.captured_at).toLocaleString('pt-BR');div.textContent=`${x.label} — ${date} — ${x.lat.toFixed(6)}, ${x.lon.toFixed(6)} — precisão: ${x.accuracy==null?'não informada':Math.round(x.accuracy)+' m'} `;const del=document.createElement('button');del.textContent='Excluir';del.onclick=async()=>{await api('/api/locations/'+x.id,{method:'DELETE'});loadLocations()};div.append(del);locations.append(div)});if(rows.length)map.fitBounds(markers.getBounds().pad(.2))}catch(e){if(e.message==='Faça login.')return;alert(e.message)}}
+</script></html>
